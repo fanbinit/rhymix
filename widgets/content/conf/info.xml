@@ -107,6 +107,10 @@
                 <description xml:lang="zh-TW">把所選擇的模組作為目標。</description>
                 <description xml:lang="tr">Sıralanacak hedef yazılar seçili modüle gönderilenlerdir.</description>
             </var>
+            <var id="category_srl" type="text">
+                <name xml:lang="ko">분류 번호</name>
+                <description xml:lang="ko">특정 게시판 분류의 글을 표시합니다.</description>
+            </var>
             <var id="list_type">
                 <type>select</type>
                 <name xml:lang="ko">내용형태</name>

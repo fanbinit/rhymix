@@ -71,7 +71,7 @@ class DocumentController extends Document
 			}
 		}
 		$logged_info = Context::get('logged_info');
-		if($logged_info->is_admin !== 'Y' && $oDocument->getRegdateTime() < (time() - (86400 * 7)))
+		if(($logged_info->is_admin ?? 'N') !== 'Y' && $oDocument->getRegdateTime() < (time() - (86400 * 7)))
 		{
 			throw new Rhymix\Framework\Exception('작성 이후 7일 이상이 경과한 글은 추천할 수 없습니다.');
 		}

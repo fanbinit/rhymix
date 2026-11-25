@@ -13,6 +13,7 @@ class BoardView extends Board
 	 */
 	public $listConfig = [];
 	public $columnList = [];
+	public $dividedListAuthors;
 
 	/**
 	 * @brief initialization
@@ -555,7 +556,12 @@ class BoardView extends Board
 		$args->list_count = $this->list_count;
 		$args->page_count = $this->page_count;
 		if(Context::get('v_mode') == 'recommended') {
-			$args->s_voted_count = Rhymix\Modules\Yeokbox\Models\Config::getVoteCount();
+			$threshold = Rhymix\Modules\Yeokbox\Models\Config::getVoteCount();
+			if ($this->module_info->mid === 'yeokka') {
+				$args->category_vote_default = $threshold;
+			} else {
+				$args->s_voted_count = $threshold;
+			}
 		}
 		if(Context::get('v_mode') == 'super_recommended') {
 			$args->s_voted_count = Rhymix\Modules\Yeokbox\Models\Config::getSuperVoteCount();
@@ -650,6 +656,33 @@ class BoardView extends Board
 		if (!in_array($args->order_type, ['asc', 'desc']))
 		{
 			$args->order_type = $this->module_info->order_type ?: 'asc';
+		}
+
+		// Apply member divisions before pagination on ordinary board and category lists.
+		$this->dividedListAuthors = null;
+		if (($args->search_keyword ?? '') === '' && !isset($args->s_voted_count) && !isset($args->category_vote_default))
+		{
+			$viewer = Context::get('logged_info');
+			$this->dividedListAuthors = [];
+			if (!empty($viewer->member_srl) && ($viewer->is_admin ?? 'N') !== 'Y'
+				&& !Context::isBlacklistedPlugin('member_divide') && getModel('member_divide'))
+			{
+				$config = ModuleModel::getModuleConfig('member_divide');
+				$except = array_map('trim', explode(',', $config->divide_except_mid_list ?? ''));
+				if (!in_array($this->module_info->mid, $except, true))
+				{
+					$result = Member_divideModel::getDividedMembers((int)$viewer->member_srl);
+					if (!$result->toBool())
+					{
+						return $this->stop($result->getMessage());
+					}
+					$this->dividedListAuthors = $result->get('divide_list');
+					if ($this->dividedListAuthors)
+					{
+						$args->exclude_member_srls = $this->dividedListAuthors;
+					}
+				}
+			}
 		}
 
 		// Find the page on which the current document is located.

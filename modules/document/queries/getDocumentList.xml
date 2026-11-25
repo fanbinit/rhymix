@@ -1,6 +1,11 @@
 <query id="getDocumentList" action="select">
     <tables>
         <table name="documents" />
+        <table name="yeokbox_vote_threshold" alias="vote_rule" type="left join" if="use_category_votes">
+            <conditions>
+                <condition operation="equal" column="vote_rule.rule_category" default="documents.category_srl" />
+            </conditions>
+        </table>
     </tables>
     <columns>
         <column name="*" />
@@ -11,6 +16,7 @@
         <condition operation="in" column="category_srl" var="category_srl" pipe="and" />
         <condition operation="equal" column="is_notice" var="s_is_notice" pipe="and" />
         <condition operation="in" column="member_srl" var="member_srl" pipe="and" />
+        <condition operation="notin" column="documents.member_srl" var="exclude_member_srls" pipe="and" />
         <condition operation="in" column="status" var="statusList" pipe="and" />
         <group pipe="and">
             <condition operation="more" column="list_order" var="division" pipe="and" />
@@ -41,6 +47,13 @@
             <condition operation="less" column="last_update" var="end_date" pipe="and" />
             <condition operation="more" column="regdate" var="start_regdate" pipe="and" />
             <condition operation="less" column="regdate" var="end_regdate" pipe="and" />
+        </group>
+        <group pipe="and" if="use_category_votes">
+            <condition operation="gte" column="documents.voted_count" default="vote_rule.min_votes" />
+            <group pipe="or">
+                <condition operation="null" column="vote_rule.rule_category" />
+                <condition operation="gte" column="documents.voted_count" var="category_vote_default" pipe="and" />
+            </group>
         </group>
     </conditions>
     <navigation>

@@ -1435,6 +1435,7 @@ class DocumentModel extends Document
 		$args = new stdClass;
 		$args->module_srl = $searchOpt->module_srl ?? null;
 		$args->exclude_module_srl = $searchOpt->exclude_module_srl ?? null;
+		$args->exclude_member_srls = $searchOpt->exclude_member_srls ?? null;
 		$args->category_srl = $searchOpt->category_srl ?? null;
 		if (isset($searchOpt->member_srl) && $searchOpt->member_srl)
 		{
@@ -1460,6 +1461,8 @@ class DocumentModel extends Document
 		$args->end_date = $searchOpt->end_date ?? null;
 		$args->start_regdate = $searchOpt->start_regdate ?? null;
 		$args->end_regdate = $searchOpt->end_regdate ?? null;
+		$args->use_category_votes = isset($searchOpt->category_vote_default);
+		$args->category_vote_default = $searchOpt->category_vote_default ?? null;
 		$args->s_is_notice = ($searchOpt->except_notice ?? false) ? 'N' : null;
 		$args->statusList = $searchOpt->statusList ?? array(self::getConfigStatus('public'), self::getConfigStatus('secret'));
 		$args->columnList = $searchOpt->columnList ?? array();

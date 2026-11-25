@@ -246,6 +246,29 @@ class content extends WidgetHandler
 		// Get a list of documents
 		$obj->module_srl = $args->module_srl ?? null;
 		$obj->category_srl = $args->category_srl ?? null;
+		$fanbinit = $args->skin === 'fanbinit';
+		$gallery = $fanbinit && $args->list_type === 'image_title';
+		if ($fanbinit) {
+			$obj->exclude_member_srls = $args->exclude_member_srls ?? null;
+			$board = ModuleModel::getModuleInfoByModuleSrl((int) $args->module_srl);
+			if (!$board || $board->module !== 'board' || (string) $board->module_srl !== (string) $args->module_srl) return [];
+			$grant = ModuleModel::getGrant($board, null);
+			$categories = DocumentModel::getCategoryList((int) $args->module_srl);
+			$category = $categories[(int) $obj->category_srl] ?? null;
+			$skin_vars = ModuleModel::getModuleSkinVars($board->module_srl);
+			$guest_hidden_category = (int) ($skin_vars['ip_hide_category']->value ?? 406740);
+			if ((int) $obj->category_srl === $guest_hidden_category) return [];
+			if (!$category || !$grant->access || !$grant->list || !$grant->view || ($board->consultation ?? 'N') === 'Y') {
+				return [];
+			}
+			$args->category_title = html_entity_decode($category->title, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$parent = $categories[$category->parent_srl] ?? null;
+			if ($parent) {
+				$args->category_title = html_entity_decode($parent->title, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' › ' . $args->category_title;
+			}
+			$args->category_url = getUrl('', 'mid', $board->mid, 'category', $category->category_srl);
+			$args->show_secret = 'N';
+		}
 		$obj->sort_index = $args->order_target ?? null;
 		if($args->order_target == 'list_order' || $args->order_target == 'update_order')
 		{
@@ -266,6 +289,10 @@ class content extends WidgetHandler
 		}
 
 		$obj->list_count = $args->list_count * $args->page_count;
+		if ($gallery) {
+			// Allow image-free fan videos among the recent posts.
+			$obj->list_count *= 3;
+		}
 		$output = executeQueryArray('widgets.content.getNewestDocuments', $obj);
 		if(!$output->toBool() || !$output->data) return;
 		// If the result exists, make each document as an object
@@ -280,7 +307,7 @@ class content extends WidgetHandler
 				$GLOBALS['XE_DOCUMENT_LIST'][$oDocument->document_srl] = $oDocument;
 				$document_srls[] = $oDocument->document_srl;
 			}
-			$oDocumentModel->setToAllDocumentExtraVars();
+			if (!$fanbinit) $oDocumentModel->setToAllDocumentExtraVars();
 
 			foreach($document_srls as $i => $document_srl)
 			{
@@ -288,8 +315,9 @@ class content extends WidgetHandler
 				$document_srl = $oDocument->document_srl;
 				$module_srl = $oDocument->get('module_srl');
 				$category_srl = $oDocument->get('category_srl');
-				$thumbnail = $oDocument->getThumbnail($args->thumbnail_width,$args->thumbnail_height,$args->thumbnail_type);
-				$thumbnail_x2 = $oDocument->getThumbnail($args->thumbnail_width * 2,$args->thumbnail_height * 2,$args->thumbnail_type);
+				$thumbnail = (!$fanbinit || $gallery) ? $oDocument->getThumbnail($args->thumbnail_width,$args->thumbnail_height,$args->thumbnail_type) : null;
+				if ($gallery && !$thumbnail) continue;
+				$thumbnail_x2 = !$fanbinit ? $oDocument->getThumbnail($args->thumbnail_width * 2,$args->thumbnail_height * 2,$args->thumbnail_type) : null;
 
 				$content_item = new contentItem($args->module_srls_info[$module_srl]->browser_title);
 				$content_item->adds($oDocument->getObjectVars());
@@ -303,7 +331,7 @@ class content extends WidgetHandler
 				{
 					$content_item->setDomain($args->module_srls_info[$module_srl]->domain);
 				}
-				$content_item->setContent($oDocument->getSummary($args->content_cut_size));
+				if (!$fanbinit) $content_item->setContent($oDocument->getSummary($args->content_cut_size));
 				$content_item->setLink($oDocument->getPermanentUrl());
 				$content_item->setThumbnail($thumbnail);
 				$content_item->setThumbnail($thumbnail_x2, 2);
@@ -311,9 +339,10 @@ class content extends WidgetHandler
 				$content_item->add('mid', $args->mid_lists[$module_srl]);
 				if($first_thumbnail_idx==-1 && $thumbnail) $first_thumbnail_idx = $i;
 				$content_items[] = $content_item;
+				if ($gallery && count($content_items) >= $args->list_count) break;
 			}
 
-			$content_items[0]->setFirstThumbnailIdx($first_thumbnail_idx);
+			if ($content_items) $content_items[0]->setFirstThumbnailIdx($first_thumbnail_idx);
 		}
 
 		$oSecurity = new Security($content_items);
@@ -706,6 +735,8 @@ class content extends WidgetHandler
 		$widget_info->show_trackback_count = 'N';
 		$widget_info->show_icon = $args->show_icon;
 
+		$widget_info->category_title = $args->category_title ?? '';
+		$widget_info->category_url = $args->category_url ?? '';
 		$widget_info->list_type = $args->list_type;
 		$widget_info->tab_type = $args->tab_type;
 

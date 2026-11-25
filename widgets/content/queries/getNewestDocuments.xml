@@ -8,6 +8,7 @@
     <conditions>
         <condition operation="in" column="documents.module_srl" var="module_srl" filter="number" notnull="notnull" pipe="and" />
 		<condition operation="equal" column="documents.category_srl" var="category_srl" pipe="and" />
+		<condition operation="notin" column="documents.member_srl" var="exclude_member_srls" pipe="and" />
 		<condition operation="in" column="status" var="statusList" pipe="and" />
     </conditions>
     <navigation>
