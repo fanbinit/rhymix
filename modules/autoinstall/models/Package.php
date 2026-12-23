@@ -158,9 +158,10 @@ class Package
 	/**
 	 * Check the install environment.
 	 *
+	 * @param bool $ignore_php_version
 	 * @return bool
 	 */
-	public function checkInstallEnvironment(): bool
+	public function checkInstallEnvironment(bool $ignore_php_version = false): bool
 	{
 		if (!empty($this->extra_vars->install_env->core_min) && version_compare(\RX_VERSION, $this->extra_vars->install_env->core_min, '<'))
 		{
@@ -174,6 +175,14 @@ class Package
 				return false;
 			}
 		}
+		return class_exists('ZipArchive') && ($ignore_php_version || $this->checkPhpVersion());
+	}
+
+	/**
+	 * Check the PHP version range declared by the package.
+	 */
+	public function checkPhpVersion(): bool
+	{
 		if (!empty($this->extra_vars->install_env->php_min) && version_compare(\PHP_VERSION, $this->extra_vars->install_env->php_min, '<'))
 		{
 			return false;
@@ -186,11 +195,6 @@ class Package
 				return false;
 			}
 		}
-		if (!class_exists('ZipArchive'))
-		{
-			return false;
-		}
-
 		return true;
 	}
 
@@ -232,9 +236,10 @@ class Package
 	 * Check if the current package is installable.
 	 *
 	 * @param string $check_type 'all', 'minimal', 'environment', 'permissions'
+	 * @param bool $ignore_php_version
 	 * @return bool
 	 */
-	public function isInstallable(string $check_type = 'all'): bool
+	public function isInstallable(string $check_type = 'all', bool $ignore_php_version = false): bool
 	{
 		if (!preg_match('/^free_(auto|unverified)$/', $this->install_type))
 		{
@@ -244,7 +249,7 @@ class Package
 		{
 			return false;
 		}
-		if (in_array($check_type, ['all', 'environment']) && !$this->checkInstallEnvironment())
+		if (in_array($check_type, ['all', 'environment']) && !$this->checkInstallEnvironment($ignore_php_version))
 		{
 			return false;
 		}

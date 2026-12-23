@@ -43,6 +43,11 @@
 		</div>
 	</div>
 
+	@php
+		$is_installed = $package->isInstalled();
+		$can_install = (!$is_installed || $update_info->update_available) && $package->isInstallable('all', true);
+		$needs_php_override = $can_install && !$package->checkPhpVersion();
+	@endphp
 	<table class="x_table x_table-striped">
 		<tbody>
 			<tr>
@@ -98,15 +103,24 @@
 			</tr>
 			<tr>
 				<th scope="row" class="nowr">PHP Version</th>
-				<td class="nowr">{{ $package->getInstallEnvironment('php') ?: $lang->cmd_autoinstall_no_information }}</td>
+				<td>
+					{{ $package->getInstallEnvironment('php') ?: $lang->cmd_autoinstall_no_information }}
+					@if($needs_php_override)
+						<p class="x_text-error">{{ sprintf($lang->msg_autoinstall_php_mismatch, PHP_VERSION) }}</p>
+						<label class="x_checkbox">
+							<input type="checkbox" name="ignore_php_version" value="Y" autocomplete="off" />
+							{{ $lang->cmd_autoinstall_ignore_php_version }}
+						</label>
+					@endif
+				</td>
 			</tr>
 		</tbody>
 	</table>
 
 	<div class="buttons">
-		@if($package->isInstalled())
+		@if($is_installed)
 			@if($update_info->update_available)
-				@if($package->isInstallable())
+				@if($can_install)
 					@if($package->install_type === 'free_unverified')
 						<div class="message error">
 							<p><span class="x_badge x_badge-error">{{ $lang->msg_autoinstall_experimental_warning }}</span> &nbsp;{{ $lang->msg_autoinstall_unauthed_warning }}</p>
@@ -118,9 +132,9 @@
 					<div class="message">
 						<p><span class="x_badge x_badge-inverse">{{ $lang->msg_autoinstall_experimental_warning }}</span> &nbsp;{{ $lang->msg_autoinstall_experimental_update }}</p>
 					</div>
-					<a class="x_btn x_btn-primary autoinstall_update_btn type_{{ $package->install_type }}" href="#" data-package-srl="{{ $package->package_srl }}" data-downloading="{{ $lang->msg_autoinstall_downloading }}" data-installing="{{ $lang->msg_autoinstall_installing }}" data-cleanup="{{ $lang->msg_autoinstall_cleanup }}" data-complete="{{ $lang->msg_autoinstall_success_updated }}">
+					<button type="button" class="x_btn x_btn-primary autoinstall_update_btn type_{{ $package->install_type }}" @disabled($needs_php_override) data-package-srl="{{ $package->package_srl }}" data-downloading="{{ $lang->msg_autoinstall_downloading }}" data-installing="{{ $lang->msg_autoinstall_installing }}" data-cleanup="{{ $lang->msg_autoinstall_cleanup }}" data-complete="{{ $lang->msg_autoinstall_success_updated }}">
 						{{ $lang->cmd_autoinstall_update }}
-					</a>
+					</button>
 					@if($package->isIgnored())
 						<span class="autoinstall_ignoring">{{ $lang->cmd_autoinstall_ignoring }}</span>
 					@else
@@ -142,7 +156,7 @@
 			<a class="x_btn x_pull-right autoinstall_uninstall_btn" href="#" data-package-srl="{{ $package->package_srl }}" data-confirm="{{ $lang->msg_autoinstall_confirm_uninstall }}">
 				{{ $lang->cmd_autoinstall_uninstall }}
 			</a>
-		@elseif($package->isInstallable())
+		@elseif($can_install)
 			@if($package->install_type === 'free_unverified')
 				<div class="message error">
 					<p><span class="x_badge x_badge-error">{{ $lang->msg_autoinstall_experimental_warning }}</span> &nbsp;{{ $lang->msg_autoinstall_unauthed_warning }}</p>
@@ -155,9 +169,9 @@
 				<p><span class="x_badge x_badge-inverse">{{ $lang->msg_autoinstall_experimental_warning }}</span> &nbsp;{{ $lang->msg_autoinstall_experimental_install }}</p>
 			</div>
 			<div>
-				<a class="x_btn x_btn-primary autoinstall_install_btn type_{{ $package->install_type }}" href="#" data-package-srl="{{ $package->package_srl }}" data-downloading="{{ $lang->msg_autoinstall_downloading }}" data-installing="{{ $lang->msg_autoinstall_installing }}" data-cleanup="{{ $lang->msg_autoinstall_cleanup }}" data-complete="{{ $lang->msg_autoinstall_success_installed }}">
+				<button type="button" class="x_btn x_btn-primary autoinstall_install_btn type_{{ $package->install_type }}" @disabled($needs_php_override) data-package-srl="{{ $package->package_srl }}" data-downloading="{{ $lang->msg_autoinstall_downloading }}" data-installing="{{ $lang->msg_autoinstall_installing }}" data-cleanup="{{ $lang->msg_autoinstall_cleanup }}" data-complete="{{ $lang->msg_autoinstall_success_installed }}">
 					{{ $lang->cmd_autoinstall_install }}
-				</a>
+				</button>
 			</div>
 		@else
 			@if(!$package->checkInstallEnvironment())

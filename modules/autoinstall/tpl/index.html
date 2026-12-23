@@ -64,6 +64,8 @@
 						<!--@if($package->getUpdateInfo()->update_available)-->
 							<!--@if($package->isInstallable())-->
 								<span class="x_badge x_badge-info">{$lang->cmd_autoinstall_updatable}</span>
+							<!--@elseif($package->isInstallable('all', true))-->
+								<span class="x_badge x_badge-warning">{$lang->msg_autoinstall_check_php_version}</span>
 							<!--@else-->
 								<span class="x_badge x_badge-important">{$lang->cmd_autoinstall_not_updatable}</span>
 							<!--@endif-->

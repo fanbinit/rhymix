@@ -27,58 +27,50 @@
 		});
 
 		// Install & update buttons
-		$('.autoinstall_install_btn, .autoinstall_update_btn').on('click', async function(e) {
+		const installButtons = $('.autoinstall_install_btn, .autoinstall_update_btn');
+		const ignorePhp = $('.autoinstall_package_detail input[name="ignore_php_version"]');
+		ignorePhp.on('change', function() {
+			installButtons.prop('disabled', !this.checked);
+		});
+
+		installButtons.on('click', async function(e) {
 			e.preventDefault();
 			const btn = $(this);
-			if (btn.hasClass('x_btn-disabled')) {
+			if (this.disabled || (ignorePhp.length && !ignorePhp.is(':checked'))) {
 				return;
 			}
 
-			// Disable button while processing
-			btn.addClass('x_btn-disabled').removeClass('x_btn-primary');
-			btn.data('originalText', btn.text());
+			const params = {
+				package_srl: parseInt(btn.data('packageSrl'), 10),
+				mode: btn.hasClass('autoinstall_install_btn') ? 'install' : 'update',
+				ignore_php_version: ignorePhp.is(':checked') ? 'Y' : 'N'
+			};
+			const originalText = btn.text();
+			btn.prop('disabled', true);
+			ignorePhp.prop('disabled', true);
 
-			// Step 1: download
-			btn.text(btn.data('downloading'));
-			const res1 = await Rhymix.ajax('autoinstall.procAutoinstallAdminDownloadPackage', {
-				'package_srl': parseInt(btn.data('packageSrl'), 10),
-				'mode': btn.hasClass('autoinstall_install_btn') ? 'install' : 'update'
-			}).catch(function(err) {
-				NativeAlert(err.message);
-				btn.removeClass('x_btn-disabled').addClass('x_btn-primary');
-				btn.text(btn.data('originalText'));
-			});
-			if (!res1 || res1.message !== 'success') {
-				return;
-			}
+			try {
+				btn.text(btn.data('downloading'));
+				const download = await Rhymix.ajax('autoinstall.procAutoinstallAdminDownloadPackage', { ...params });
+				if (download.message !== 'success') {
+					throw new Error(download.message);
+				}
 
-			// Step 2: install
-			btn.text(btn.data('installing'));
-			const res2 = await Rhymix.ajax('autoinstall.procAutoinstallAdminInstallPackage', {
-				'package_srl': parseInt(btn.data('packageSrl'), 10),
-				'mode': btn.hasClass('autoinstall_install_btn') ? 'install' : 'update'
-			}).catch(function(err) {
-				NativeAlert(err.message);
-				btn.removeClass('x_btn-disabled').addClass('x_btn-primary');
-				btn.text(btn.data('originalText'));
-			});
-			if (!res2 || res2.message !== 'success') {
-				return;
-			}
+				btn.text(btn.data('installing'));
+				const install = await Rhymix.ajax('autoinstall.procAutoinstallAdminInstallPackage', { ...params });
+				if (install.message !== 'success') {
+					throw new Error(install.message);
+				}
 
-			// Step 3: post-install cleanup
-			btn.text(btn.data('cleanup'));
-			Rhymix.ajax('autoinstall.procAutoinstallAdminPostInstallPackage', {
-				'package_srl': parseInt(btn.data('packageSrl'), 10),
-				'mode': btn.hasClass('autoinstall_install_btn') ? 'install' : 'update'
-			}).then(function(res3) {
+				btn.text(btn.data('cleanup'));
+				await Rhymix.ajax('autoinstall.procAutoinstallAdminPostInstallPackage', { ...params });
 				NativeAlert(btn.data('complete'));
 				location.reload();
-			}).catch(function(err) {
+			} catch (err) {
 				NativeAlert(err.message);
-				btn.removeClass('x_btn-disabled').addClass('x_btn-primary');
-				btn.text(btn.data('originalText'));
-			});
+				btn.prop('disabled', false).text(originalText);
+				ignorePhp.prop('disabled', false);
+			}
 		});
 
 		// Ignore update button
