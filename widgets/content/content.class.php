@@ -45,7 +45,7 @@ class content extends WidgetHandler
 		// Vertical size of thumbnails
 		if(!$args->thumbnail_height) $args->thumbnail_height = 75;
 		// Viewing options
-		$args->option_view_arr = explode(',',$args->option_view);
+		$args->option_view_arr = explode(',',$args->option_view ?? '');
 		// markup options
 		if(!$args->markup_type) $args->markup_type = 'table';
 		// Set variables used internally
@@ -527,9 +527,6 @@ class content extends WidgetHandler
 
 	function _getRssItems($args)
 	{
-		// Date Format
-		$DATE_FORMAT = $args->date_format ? $args->date_format : "Y-m-d H:i:s";
-
 		$content_items = array();
 		$buff = $this->requestFeedContents($args->rss_url);
 
@@ -545,6 +542,10 @@ class content extends WidgetHandler
 			$rss = new stdClass;
 			$rss->title = $xml_doc->rss->channel->title->body;
 			$rss->link = $xml_doc->rss->channel->link->body;
+			if (!preg_match('!^https?://!i', $rss->link))
+			{
+				$rss->link = '';
+			}
 
 			$items = $xml_doc->rss->channel->item;
 
@@ -565,13 +566,21 @@ class content extends WidgetHandler
 				$content_item = new contentItem($rss->title);
 				$content_item->setContentsLink($rss->link);
 				$content_item->setTitle($item->title);
-				$content_item->setNickName(max($item->author,$item->{'dc:creator'}));
+				$content_item->setNickName(max($item->author ?? '',$item->{'dc:creator'} ?? ''));
 				//$content_item->setCategory($item->category);
 				$item->description = preg_replace('!<a href=!is','<a target="_blank" rel="noopener" href=', $item->description);
 				$content_item->setContent($this->_getSummary($item->description, $args->content_cut_size));
-				$content_item->setThumbnail($this->_getRssThumbnail($item->description));
-				$content_item->setLink($item->link);
-				$date = date('YmdHis', strtotime(max($item->pubdate,$item->pubDate,$item->{'dc:date'})));
+				$thumbnail = trim($this->_getRssThumbnail($item->description) ?? '');
+				if (preg_match('!^https?://!i', $thumbnail))
+				{
+					$content_item->setThumbnail($thumbnail);
+				}
+				$link = trim($item->link ?? '');
+				if (preg_match('!^https?://!i', $link))
+				{
+					$content_item->setLink($link);
+				}
+				$date = date('YmdHis', strtotime(max($item->pubdate ?? '', $item->pubDate ?? '', $item->{'dc:date'} ?? '')));
 				$content_item->setRegdate($date);
 
 				$content_items[] = $content_item;
@@ -583,6 +592,10 @@ class content extends WidgetHandler
 			$rss = new stdClass;
 			$rss->title = $xml_doc->{'rdf:rdf'}->channel->title->body;
 			$rss->link = $xml_doc->{'rdf:rdf'}->channel->link->body;
+			if (!preg_match('!^https?://!i', $rss->link))
+			{
+				$rss->link = '';
+			}
 
 			$items = $xml_doc->{'rdf:rdf'}->item;
 
@@ -603,13 +616,21 @@ class content extends WidgetHandler
 				$content_item = new contentItem($rss->title);
 				$content_item->setContentsLink($rss->link);
 				$content_item->setTitle($item->title);
-				$content_item->setNickName(max($item->author,$item->{'dc:creator'}));
+				$content_item->setNickName(max($item->author ?? '', $item->{'dc:creator'} ?? ''));
 				//$content_item->setCategory($item->category);
 				$item->description = preg_replace('!<a href=!is','<a target="_blank" rel="noopener" href=', $item->description);
 				$content_item->setContent($this->_getSummary($item->description, $args->content_cut_size));
-				$content_item->setThumbnail($this->_getRssThumbnail($item->description));
-				$content_item->setLink($item->link);
-				$date = date('YmdHis', strtotime(max($item->pubdate,$item->pubDate,$item->{'dc:date'})));
+				$thumbnail = trim($this->_getRssThumbnail($item->description) ?? '');
+				if (preg_match('!^https?://!i', $thumbnail))
+				{
+					$content_item->setThumbnail($thumbnail);
+				}
+				$link = trim($item->link ?? '');
+				if (preg_match('!^https?://!i', $link))
+				{
+					$content_item->setLink($link);
+				}
+				$date = date('YmdHis', strtotime(max($item->pubdate ?? '', $item->pubDate ?? '', $item->{'dc:date'} ?? '')));
 				$content_item->setRegdate($date);
 
 				$content_items[] = $content_item;
@@ -625,14 +646,21 @@ class content extends WidgetHandler
 			{
 				foreach ($links as $value)
 				{
-					if($value->attrs->rel == 'alternate')
+					if($value->attrs->rel == 'alternate' && preg_match('!^https?://!i', $value->attrs->href ?? ''))
 					{
 						$rss->link = $value->attrs->href;
 						break;
 					}
 				}
 			}
-			else if($links->attrs->rel == 'alternate') $rss->link = $links->attrs->href;
+			elseif($links->attrs->rel == 'alternate' && preg_match('!^https?://!i', $links->attrs->href ?? ''))
+			{
+				$rss->link = $links->attrs->href;
+			}
+			else
+			{
+				$rss->link = '';
+			}
 
 			$items = $xml_doc->feed->entry;
 
@@ -656,14 +684,17 @@ class content extends WidgetHandler
 				{
 					foreach ($links as $val)
 					{
-						if($val->attrs->rel == 'alternate')
+						if($val->attrs->rel == 'alternate' && preg_match('!^https?://!i', $val->attrs->href ?? ''))
 						{
 							$item->link = $val->attrs->href;
 							break;
 						}
 					}
 				}
-				else if($links->attrs->rel == 'alternate') $item->link = $links->attrs->href;
+				elseif($links->attrs->rel == 'alternate' && preg_match('!^https?://!i', $links->attrs->href ?? ''))
+				{
+					$item->link = $links->attrs->href;
+				}
 
 				$content_item->setContentsLink($rss->link);
 				if($item->title)
@@ -686,12 +717,13 @@ class content extends WidgetHandler
 				$content_item->setContent($this->_getSummary($item->description, $args->content_cut_size));
 				$content_item->setThumbnail($this->_getRssThumbnail($item->description));
 				$content_item->setLink($item->link);
-				$date = date('YmdHis', strtotime(max($item->published,$item->updated,$item->{'dc:date'})));
+				$date = date('YmdHis', strtotime(max($item->published ?? '', $item->updated ?? '', $item->{'dc:date'} ?? '')));
 				$content_item->setRegdate($date);
 
 				$content_items[] = $content_item;
 			}
 		}
+
 		return $content_items;
 	}
 
@@ -699,17 +731,17 @@ class content extends WidgetHandler
 	{
 		@preg_match('@<img[^>]+src\s*=\s*(?:"(.+)"|\'(.+)\'|([^\s>(?:/>)]+))@', $content, $matches);
 
-		if($matches[1])
+		if(!empty($matches[1]))
 		{
-			return $matches[1];
+			return escape($matches[1], false);
 		}
-		elseif($matches[2])
+		elseif(!empty($matches[2]))
 		{
-			return $matches[2];
+			return escape($matches[2], false);
 		}
-		elseif($matches[3])
+		elseif(!empty($matches[3]))
 		{
-			return $matches[3];
+			return escape($matches[3], false);
 		}
 		else
 		{
@@ -800,15 +832,15 @@ class contentItem extends BaseObject
 
 	function __construct($browser_title='')
 	{
-		$this->browser_title = $browser_title;
+		$this->browser_title = escape($browser_title, false);
 	}
 	function setContentsLink($link)
 	{
-		$this->contents_link = $link;
+		$this->contents_link = escape($link, false);
 	}
 	function setFirstThumbnailIdx($first_thumbnail_idx)
 	{
-		if(!isset($this->first_thumbnail) && $first_thumbnail_idx>-1)
+		if(!isset($this->first_thumbnail_idx) && $first_thumbnail_idx>-1)
 		{
 			$this->has_first_thumbnail_idx = true;
 			$this->first_thumbnail_idx= $first_thumbnail_idx;
@@ -830,7 +862,7 @@ class contentItem extends BaseObject
 	}
 	function setLink($url)
 	{
-		$this->add('url', strip_tags($url));
+		$this->add('url', escape($url, false));
 	}
 	function setTitle($title)
 	{
@@ -851,32 +883,32 @@ class contentItem extends BaseObject
 	}
 	function setRegdate($regdate)
 	{
-		$this->add('regdate', strip_tags($regdate));
+		$this->add('regdate', escape($regdate, false));
 	}
 	function setNickName($nick_name)
 	{
-		$this->add('nick_name', strip_tags($nick_name));
+		$this->add('nick_name', escape($nick_name, false));
 	}
 	// Save author's homepage url. By misol
 	function setAuthorSite($site_url)
 	{
-		$this->add('author_site', strip_tags($site_url));
+		$this->add('author_site', escape($site_url, false));
 	}
 	function setCategory($category)
 	{
-		$this->add('category', strip_tags($category));
+		$this->add('category', escape($category, false));
 	}
 	function getBrowserTitle()
 	{
-		return $this->browser_title;
+		return escape(Context::replaceUserLang($this->browser_title, true), false, true);
 	}
 	function getDomain()
 	{
-		return $this->domain;
+		return escape($this->domain, false);
 	}
 	function getContentsLink()
 	{
-		return $this->contents_link;
+		return escape($this->contents_link, false);
 	}
 
 	function getFirstThumbnailIdx()
@@ -886,7 +918,7 @@ class contentItem extends BaseObject
 
 	function getLink()
 	{
-		return $this->get('url');
+		return escape($this->get('url'), false);
 	}
 	function getModuleSrl()
 	{
@@ -902,7 +934,7 @@ class contentItem extends BaseObject
 		if($this->get('title_bold') == 'Y') $attrs[] = 'font-weight:bold';
 		if($this->get('title_color') && $this->get('title_color') != 'N') $attrs[] = 'color:#' . ltrim($this->get('title_color'), '#');
 
-		if(count($attrs)) $title = sprintf("<span style=\"%s\">%s</span>", implode(';', $attrs), $title);
+		if(count($attrs)) $title = sprintf("<span style=\"%s\">%s</span>", implode(';', $attrs), escape($title, false));
 
 		return $title;
 	}
@@ -912,18 +944,18 @@ class contentItem extends BaseObject
 	}
 	function getCategory()
 	{
-		return $this->get('category');
+		return escape(Context::replaceUserLang($this->get('category'), true), false, true);
 	}
 	function getNickName($cut_size = 0, $tail='...')
 	{
 		if($cut_size) $nick_name = cut_str($this->get('nick_name'), $cut_size, $tail);
 		else $nick_name = $this->get('nick_name');
 
-		return $nick_name;
+		return escape($nick_name, false);
 	}
 	function getAuthorSite()
 	{
-		return $this->get('author_site');
+		return escape($this->get('author_site'), false);
 	}
 	function getCommentCount()
 	{

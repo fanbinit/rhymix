@@ -241,7 +241,7 @@ class Package
 	 */
 	public function isInstallable(string $check_type = 'all', bool $ignore_php_version = false): bool
 	{
-		if (!preg_match('/^free_(auto|unverified)$/', $this->install_type))
+		if (in_array($check_type, ['all', 'minimal']) && !preg_match('/^free_(auto|unverified)$/', $this->install_type))
 		{
 			return false;
 		}

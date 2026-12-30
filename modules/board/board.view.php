@@ -855,6 +855,10 @@ class BoardView extends Board
 		{
 			return $this->dispBoardMessage('msg_not_permitted');
 		}
+		if($this->consultation)
+		{
+			return $this->dispBoardMessage('msg_not_permitted');
+		}
 
 		$obj = new stdClass;
 		if (empty($this->include_modules))
@@ -869,6 +873,7 @@ class BoardView extends Board
 		$output = TagModel::getTagList($obj);
 
 		// automatically order
+		$tag_list = [];
 		if(count($output->data))
 		{
 			$numbers = array_keys($output->data);
@@ -1119,7 +1124,7 @@ class BoardView extends Board
 		if(!empty($this->module_info->use_status))
 		{
 			$statusNameList = DocumentModel::getStatusNameList();
-			$statusList = explode('|@|', $this->module_info->use_status);
+			$statusList = is_array($this->module_info->use_status) ? $this->module_info->use_status : explode('|@|', $this->module_info->use_status);
 
 			if(is_array($statusList))
 			{
@@ -1583,6 +1588,8 @@ class BoardView extends Board
 		Context::set('page_navigation', $updatelog->page_navigation);
 		Context::set('updatelog', $updatelog);
 
+		$oSecurity = new Security;
+		$oSecurity->encodeHTML('updatelog..nick_name', 'updatelog..update_nick_name', 'updatelog..reason_update');
 		$this->setTemplateFile('update_list');
 	}
 
@@ -1609,7 +1616,7 @@ class BoardView extends Board
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
 		}
 
-		$extra_vars = unserialize($update_log->extra_vars);
+		$extra_vars = safe_unserialize($update_log->extra_vars);
 		$document_extra_array = $oDocument->getExtraVars();
 		$extra_html = array();
 		foreach ($extra_vars as $extra_key  => $extra)
@@ -1630,6 +1637,8 @@ class BoardView extends Board
 		Context::set('extra_vars', $extra_html);
 		Context::set('update_log', $update_log);
 
+		$oSecurity = new Security;
+		$oSecurity->encodeHTML('update_log.nick_name', 'update_log.update_nick_name', 'update_log.reason_update');
 		$this->setTemplateFile('update_view');
 	}
 

@@ -17,7 +17,7 @@ class CommentController extends Comment
 	 */
 	function procCommentVoteUp()
 	{
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if(!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -68,13 +68,17 @@ class CommentController extends Comment
 		$point = 1;
 		$allow_same_ip = ($comment_config->allow_vote_from_same_ip ?? 'N') === 'Y';
 		$output = $this->updateVotedCount($comment_srl, $point, $allow_same_ip);
+		if(!$output->toBool())
+		{
+			return $output;
+		}
 		$this->add('voted_count', $output->get('voted_count'));
 		return $output;
 	}
 
 	function procCommentVoteUpCancel()
 	{
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if(!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -147,7 +151,7 @@ class CommentController extends Comment
 	 */
 	function procCommentVoteDown()
 	{
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if(!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -192,13 +196,17 @@ class CommentController extends Comment
 		$point = -1;
 		$allow_same_ip = ($comment_config->allow_vote_from_same_ip ?? 'N') === 'Y';
 		$output = $this->updateVotedCount($comment_srl, $point, $allow_same_ip);
+		if(!$output->toBool())
+		{
+			return $output;
+		}
 		$this->add('blamed_count', $output->get('blamed_count'));
 		return $output;
 	}
 
 	function procCommentVoteDownCancel()
 	{
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if(!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -312,24 +320,28 @@ class CommentController extends Comment
 		$oDB = DB::getInstance();
 		$oDB->begin();
 
-		$args = new stdClass();
-		$d_args = new stdClass();
-		$args->comment_srl = $d_args->comment_srl = $comment_srl;
-		$d_args->member_srl = $this->user->member_srl;
 		if ($trigger_obj->update_target === 'voted_count')
 		{
-			$args->voted_count = $trigger_obj->after_point;
-			$output = executeQuery('comment.updateVotedCount', $args);
+			$output = executeQuery('comment.updateVotedCount', ['comment_srl' => $comment_srl, 'voted_count' => $trigger_obj->after_point]);
 		}
 		else
 		{
-			$args->blamed_count = $trigger_obj->after_point;
-			$output = executeQuery('comment.updateBlamedCount', $args);
+			$output = executeQuery('comment.updateBlamedCount', ['comment_srl' => $comment_srl, 'blamed_count' => $trigger_obj->after_point]);
 		}
-		$d_output = executeQuery('comment.deleteCommentVotedLog', $d_args);
-		if(!$d_output->toBool()) return $d_output;
+		if (!$output->toBool())
+		{
+			$oDB->rollback();
+			return $output;
+		}
 
-		//session reset
+		$output = executeQuery('comment.deleteCommentVotedLog', $args);
+		if (!$output->toBool())
+		{
+			$oDB->rollback();
+			return $output;
+		}
+
+		// session reset
 		unset($_SESSION['voted_comment'][$comment_srl]);
 
 		// Call a trigger (after)
@@ -363,7 +375,7 @@ class CommentController extends Comment
 			throw new Rhymix\Framework\Exceptions\NotPermitted;
 		}
 
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if(!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -405,7 +417,7 @@ class CommentController extends Comment
 		}
 
 		// Check if the comment exists and is accessible to the current user.
-		$comment_srl = Context::get('target_srl');
+		$comment_srl = (int)Context::get('target_srl');
 		if (!$comment_srl)
 		{
 			throw new Rhymix\Framework\Exceptions\InvalidRequest;
@@ -579,9 +591,9 @@ class CommentController extends Comment
 		if($logged_info->member_srl && !$manual_inserted)
 		{
 			$obj->member_srl = $logged_info->member_srl;
-			$obj->user_id = htmlspecialchars_decode($logged_info->user_id);
-			$obj->user_name = htmlspecialchars_decode($logged_info->user_name);
-			$obj->nick_name = htmlspecialchars_decode($logged_info->nick_name);
+			$obj->user_id = $logged_info->user_id;
+			$obj->user_name = $logged_info->user_name;
+			$obj->nick_name = $logged_info->nick_name;
 			$obj->email_address = $logged_info->email_address;
 			$obj->homepage = $logged_info->homepage;
 		}
@@ -899,8 +911,8 @@ class CommentController extends Comment
 					A new comment on the document \"" . $oDocument->getTitleText() . "\" is waiting for your approval.
 					<br />
 					<br />
-					Author: " . $member_info->nick_name . "
-					<br />Author e-mail: " . $member_info->email_address . "
+					Author: " . escape($member_info->nick_name, false) . "
+					<br />Author e-mail: " . escape($member_info->email_address, false) . "
 					<br />From : <a href=\"" . $url_comment . "\">" . $url_comment . "</a>
 					<br />
 					<br />Comment:
@@ -920,8 +932,8 @@ class CommentController extends Comment
 			else
 			{
 				$mail_content = "
-					Author: " . $member_info->nick_name . "
-					<br />Author e-mail: " . $member_info->email_address . "
+					Author: " . escape($member_info->nick_name, false) . "
+					<br />Author e-mail: " . escape($member_info->email_address, false) . "
 					<br />From : <a href=\"" . $url_comment . "\">" . $url_comment . "</a>
 					<br />
 					<br />Comment:
@@ -1382,7 +1394,9 @@ class CommentController extends Comment
 		}
 
 		// Remove the thumbnail file
-		Rhymix\Framework\Storage::deleteDirectory(RX_BASEDIR . sprintf('files/thumbnails/%s', getNumberingPath($comment_srl, 3)));
+		$thumbnail_path = \RX_BASEDIR . sprintf('files/thumbnails/%s', getNumberingPath($comment_srl, 3));
+		Rhymix\Framework\Storage::deleteFilesInDirectory($thumbnail_path);
+		Rhymix\Framework\Storage::deleteEmptyDirectory($thumbnail_path);
 
 		// commit
 		$oDB->commit();
@@ -1502,7 +1516,9 @@ class CommentController extends Comment
 		$oDB->commit();
 
 		// Remove the thumbnail file
-		Rhymix\Framework\Storage::deleteDirectory(RX_BASEDIR . sprintf('files/thumbnails/%s', getNumberingPath($obj->comment_srl, 3)));
+		$thumbnail_path = \RX_BASEDIR . sprintf('files/thumbnails/%s', getNumberingPath($obj->comment_srl, 3));
+		Rhymix\Framework\Storage::deleteFilesInDirectory($thumbnail_path);
+		Rhymix\Framework\Storage::deleteEmptyDirectory($thumbnail_path);
 
 		$output->add('document_srl', $oComment->document_srl);
 		return $output;
@@ -1951,6 +1967,7 @@ class CommentController extends Comment
 		}
 		else
 		{
+			$args->member_srl = 0;
 			$args->ipaddress = \RX_CLIENT_IP;
 		}
 		$log_output = executeQuery('comment.getCommentDeclaredLogInfo', $args);
@@ -1961,9 +1978,7 @@ class CommentController extends Comment
 		}
 
 		// Get current declared count
-		$args = new stdClass();
-		$args->comment_srl = $comment_srl;
-		$output = executeQuery('comment.getDeclaredComment', $args);
+		$output = executeQuery('comment.getDeclaredComment', ['comment_srl' => $comment_srl]);
 		$declared_count = ($output->data->declared_count) ? $output->data->declared_count : 0;
 
 		// Call a trigger (before)
@@ -1979,11 +1994,11 @@ class CommentController extends Comment
 
 		if ($declared_count > 1)
 		{
-			$output = executeQuery('comment.updateDeclaredCommentCancel', $args);
+			$output = executeQuery('comment.updateDeclaredCommentCancel', ['comment_srl' => $comment_srl]);
 		}
 		else
 		{
-			$output = executeQuery('comment.deleteDeclaredComments', $args);
+			$output = executeQuery('comment.deleteDeclaredComments', ['comment_srl' => $comment_srl]);
 		}
 		if (!$output->toBool())
 		{
@@ -2120,7 +2135,7 @@ class CommentController extends Comment
 			}
 
 			$module_grant = ModuleModel::getGrant($module_info, $logged_info);
-			if (!$module_grant->manager)
+			if (!$module_grant->manager || !$module_grant->can('config:*'))
 			{
 				throw new Rhymix\Framework\Exceptions\NotPermitted;
 			}
@@ -2129,60 +2144,26 @@ class CommentController extends Comment
 		}
 
 		$comment_config = new stdClass();
-		$comment_config->comment_count = (int) Context::get('comment_count');
-		if(!$comment_config->comment_count)
-		{
-			$comment_config->comment_count = 50;
-		}
-		$comment_config->comment_page_count = (int) Context::get('comment_page_count');
-		if(!$comment_config->comment_page_count)
-		{
-			$comment_config->comment_page_count = 10;
-		}
+		$comment_config->comment_count = (int)Context::get('comment_count') ?: 50;
+		$comment_config->comment_page_count = (int)Context::get('comment_page_count') ?: 10;
 		$comment_config->max_thread_depth = (int)Context::get('max_thread_depth') ?: 0;
-
-		$comment_config->default_page = Context::get('default_page');
-		if($comment_config->default_page !== 'first')
-		{
-			$comment_config->default_page = 'last';
-		}
-
-		$comment_config->use_vote_up = Context::get('use_vote_up');
-		if(!$comment_config->use_vote_up)
-		{
-			$comment_config->use_vote_up = 'Y';
-		}
-
-		$comment_config->use_vote_down = Context::get('use_vote_down');
-		if(!$comment_config->use_vote_down)
-		{
-			$comment_config->use_vote_down = 'Y';
-		}
-
-		$comment_config->allow_vote_from_same_ip = Context::get('allow_vote_from_same_ip');
-		if(!$comment_config->allow_vote_from_same_ip) $comment_config->allow_vote_from_same_ip = 'N';
-
-		$comment_config->allow_vote_cancel = Context::get('allow_vote_cancel');
-		if(!$comment_config->allow_vote_cancel) $comment_config->allow_vote_cancel = 'N';
-
-		$comment_config->allow_vote_non_member = Context::get('allow_vote_non_member');
-		if(!$comment_config->allow_vote_non_member) $comment_config->allow_vote_non_member = 'N';
-
-		$comment_config->allow_declare_from_same_ip = Context::get('allow_declare_from_same_ip');
-		if(!$comment_config->allow_declare_from_same_ip) $comment_config->allow_declare_from_same_ip = 'N';
-
-		$comment_config->allow_declare_cancel = Context::get('allow_declare_cancel');
-		if(!$comment_config->allow_declare_cancel) $comment_config->allow_declare_cancel = 'N';
-
+		$comment_config->default_page = Context::get('default_page') === 'first' ? 'first' : 'last';
+		$comment_config->use_comment_validation = Context::get('use_comment_validation') === 'Y' ? 'Y' : 'N';
+		$comment_config->use_vote_up = in_array(Context::get('use_vote_up'), ['Y', 'N', 'S']) ? Context::get('use_vote_up') : 'Y';
+		$comment_config->use_vote_down = in_array(Context::get('use_vote_down'), ['Y', 'N', 'S']) ? Context::get('use_vote_down') : 'Y';
+		$comment_config->allow_vote_from_same_ip = Context::get('allow_vote_from_same_ip') === 'Y' ? 'Y' : 'N';
+		$comment_config->allow_vote_cancel = Context::get('allow_vote_cancel') === 'Y' ? 'Y' : 'N';
+		$comment_config->allow_vote_non_member = Context::get('allow_vote_non_member') === 'Y' ? 'Y' : 'N';
+		$comment_config->allow_declare_from_same_ip = Context::get('allow_declare_from_same_ip') === 'Y' ? 'Y' : 'N';
+		$comment_config->allow_declare_cancel = Context::get('allow_declare_cancel') === 'Y' ? 'Y' : 'N';
 		$comment_config->declared_message = Context::get('declared_message');
-		if(!is_array($comment_config->declared_message)) $comment_config->declared_message = array();
-		$comment_config->declared_message = array_values($comment_config->declared_message);
-
-		$comment_config->use_comment_validation = Context::get('use_comment_validation');
-		if(!$comment_config->use_comment_validation)
+		if (!is_array($comment_config->declared_message))
 		{
-			$comment_config->use_comment_validation = 'N';
+			$comment_config->declared_message = array();
 		}
+		$comment_config->declared_message = array_values(array_map(function($v) {
+			return escape(trim($v));
+		}, $comment_config->declared_message));
 
 		foreach ($module_srl as $srl)
 		{
@@ -2221,28 +2202,28 @@ class CommentController extends Comment
 		}
 
 		$commentSrls = Context::get('comment_srls');
-		$commentSrlList = $commentSrls ? explode(',', $commentSrls) : [];
-
+		$commentSrlList = is_array($commentSrls) ? array_values($commentSrls) : explode(',', $commentSrls);
+		$commentSrlList = array_map('intval', $commentSrlList);
+		$commentList = [];
 		if(count($commentSrlList) > 0)
 		{
-			$commentList = CommentModel::getComments($commentSrlList);
-			if(is_array($commentList))
+			foreach (CommentModel::getComments($commentSrlList) as $comment)
 			{
-				foreach($commentList as $value)
-				{
-					$value->content = escape(strip_tags($value->content), false);
-				}
+				$commentList[] = (object)[
+					'comment_srl' => $comment->comment_srl,
+					'content' => $comment->getSummary(100),
+					'nick_name' => $comment->getNickName(),
+					'regdate' => $comment->get('regdate'),
+					'ipaddress' => $comment->get('ipaddress'),
+					'is_secret' => $comment->get('is_secret'),
+					'status' => $comment->get('status'),
+				];
 			}
 		}
 		else
 		{
-			global $lang;
-			$commentList = array();
-			$this->setMessage($lang->no_documents);
+			$this->setMessage(lang('no_documents'));
 		}
-
-		$oSecurity = new Security($commentList);
-		$oSecurity->encodeHTML('..variables.', '..');
 
 		$this->add('comment_list', $commentList);
 	}

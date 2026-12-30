@@ -242,8 +242,9 @@ class AutoinstallAdminController extends Autoinstall
 		{
 			return new BaseObject(-1, 'msg_autoinstall_package_not_found');
 		}
+		$check_type = ($mode === 'uninstall') ? 'permissions' : 'all';
 		$ignore_php_version = $mode !== 'uninstall' && Context::get('ignore_php_version') === 'Y';
-		if (!$package->isInstallable('all', $ignore_php_version))
+		if (!$package->isInstallable($check_type, $ignore_php_version))
 		{
 			return new BaseObject(-1, 'msg_autoinstall_package_not_installable');
 		}

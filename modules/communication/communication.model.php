@@ -177,14 +177,13 @@ class CommunicationModel extends communication
 		$args->readed = 'N';
 
 		$output = executeQuery('communication.getNewMessage', $args, $columnList);
-		if(!count($output->data))
+		if (!$output->data)
 		{
 			return;
 		}
+		$message = $output->data;
 
-		$message = array_pop($output->data);
-
-		$oCommunicationController = getController('communication');
+		$oCommunicationController = CommunicationController::getInstance();
 		$oCommunicationController->setMessageReaded($message->message_srl);
 
 		if (!$message->member_srl)
@@ -294,7 +293,7 @@ class CommunicationModel extends communication
 	public static function getMessageFiles($message)
 	{
 		$upload_target_srl = $message->message_type === 'S' ? $message->message_srl : $message->related_srl;
-		$file_list = getModel('file')->getFiles($upload_target_srl);
+		$file_list = FileModel::getFiles($upload_target_srl, [], 'file_srl', true, 'msg');
 		return $file_list ?: [];
 	}
 
